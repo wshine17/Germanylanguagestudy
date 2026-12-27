@@ -73,3 +73,13 @@ Checkpoint 2026-12-28 04:58: All phases complete | 9/9 tests pass, `dist/Lernrau
   - 自动化验证 `LernraumVerify` **9/9 PASS**（含 5,707 词加载、C1 词 O(1) 查询、次日零点自动刷新与 `+10` 加学模拟）。
   - 实机复测 5,707 词版本：`phys_footprint` **72 MB**（dirty 38 MB，与 130 词版本相比零内存净增长），空闲 CPU **0.0%**，实机高清截图 `v2_today.png` 视觉验收通过。
 - Checkpoint 2026-12-28 05:14: v1.1 5,707-word A1-C2 upgrade complete & verified (72 MB RAM, 0.0% idle CPU, 9/9 PASS) | Next: commit & push to `wshine17/Germanylanguagestudy`.
+
+### Phase 7 (v1.2 Upgrade): A0 Beginner German Teacher Studio (`新手导师课`)
+- **Status:** complete
+- **Started:** 2026-12-28 05:17 +08:00
+- **Completed:** 2026-12-28 05:23 +08:00
+- Actions taken:
+  - 新增 `CurriculumTeacher.swift` 与 `TeacherStudioView.swift`，提供面向完全零基础学习者的 5 大模块：A0→B2 学习路线图、12 组德语发音拼读课（含正常/慢速朗读）、3 情景×6 大时态全景对比器、6 节大白话核心语法微课（含随堂检验）以及 12 道互动新手测验。
+  - 侧边栏置顶入口「新手导师课 (`⌘0`)」，首页新增零基础一键引导条；进度通过向后兼容字段 `completedTeacherIds` 持久化至 `progress_v2.json`。
+  - 自动化验证 `LernraumVerify` **10/10 PASS**；实机四屏高清截屏验收通过；物理内存仅 **69 MB**（峰值 71 MB），空闲 CPU **0.0%**。
+- Checkpoint 2026-12-28 05:23: v1.2 A0 Teacher Studio complete & visually audited (69 MB RAM, 0.0% idle CPU, 10/10 PASS) | Next: commit & push to `wshine17/Germanylanguagestudy`.

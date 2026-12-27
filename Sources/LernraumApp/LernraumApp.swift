@@ -44,6 +44,7 @@ struct LernraumMainApp: App {
                     if let tab = ProcessInfo.processInfo.environment["LERNRAUM_INITIAL_TAB"] {
                         switch tab {
                         case "today": state.selectedDestination = .today
+                        case "teacher": state.selectedDestination = .teacher
                         case "review": state.selectedDestination = .review
                         case "gender": state.selectedDestination = .genderTrainer
                         case "reader": state.selectedDestination = .reader
@@ -81,6 +82,8 @@ struct LernraumMainApp: App {
             }
 
             CommandMenu("学习导航") {
+                Button("新手导师课 (A0)") { state.selectedDestination = .teacher }
+                    .keyboardShortcut("0", modifiers: .command)
                 Button("今日概览") { state.selectedDestination = .today }
                     .keyboardShortcut("1", modifiers: .command)
                 Button("开始闪卡复习") { state.startReview(deckId: nil) }

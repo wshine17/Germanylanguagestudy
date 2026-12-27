@@ -28,6 +28,9 @@ public struct TodayDashboardView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                 headerSection
+                if state.completedTeacherIds.count < 3 {
+                    beginnerTeacherBanner
+                }
                 heroActionCard
                 todayFreshStrip
                 metricsStrip
@@ -61,6 +64,48 @@ public struct TodayDashboardView: View {
                 GenderPill(gender: .neuter, compact: true)
             }
         }
+    }
+
+    // MARK: - Beginner Teacher Banner
+
+    private var beginnerTeacherBanner: some View {
+        Button {
+            state.selectedDestination = .teacher
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "graduationcap.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(DS.Colors.accent)
+                    .frame(width: 32, height: 32)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(DS.Colors.accentSoft))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("德语完全零基础？先跟「新手导师课」建立全局地图")
+                        .font(DS.FontStyle.bodyMedium)
+                        .foregroundStyle(DS.Colors.primaryText)
+                    Text("A0→B2 学习路线 · 发音拼读 · 六大时态全景对比 · 6 节核心语法微课与随堂小测")
+                        .font(DS.FontStyle.caption)
+                        .foregroundStyle(DS.Colors.secondaryText)
+                }
+                Spacer()
+                Text("进入导师课")
+                    .font(DS.FontStyle.captionMedium)
+                    .foregroundStyle(DS.Colors.accent)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(DS.Colors.accent)
+            }
+            .padding(.horizontal, DS.Spacing.md)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous)
+                    .fill(DS.Colors.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous)
+                    .strokeBorder(DS.Colors.accent.opacity(0.28), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Focal Action Card (with Daily Auto-Refresh Status & +10 Boost)

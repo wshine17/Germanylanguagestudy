@@ -4,6 +4,7 @@ import SwiftUI
 
 public enum SidebarDestination: Hashable, Sendable {
     case today
+    case teacher
     case review
     case genderTrainer
     case reader
@@ -35,6 +36,7 @@ public final class AppState {
     public var cards: [VocabCard] = []
     public var customPassages: [ReadingPassage] = []
     public var completedReadingIds: Set<String> = []
+    public var completedTeacherIds: Set<String> = []
     public var activities: [DailyActivityRecord] = []
     public var dailyBonusNewByDate: [String: Int] = [:]
     public var settings: AppSettings = AppSettings()
@@ -107,6 +109,7 @@ public final class AppState {
             self.cards = customWithProgress + combinedCards
             self.customPassages = saved.customPassages
             self.completedReadingIds = Set(saved.completedReadingIds)
+            self.completedTeacherIds = Set(saved.completedTeacherIds)
             self.activities = saved.activities
             self.dailyBonusNewByDate = saved.dailyBonusNewByDate
             self.settings = saved.settings
@@ -115,6 +118,7 @@ public final class AppState {
             self.cards = combinedCards
             self.customPassages = []
             self.completedReadingIds = []
+            self.completedTeacherIds = []
             self.activities = []
             self.dailyBonusNewByDate = [:]
             self.settings = AppSettings()
@@ -172,6 +176,7 @@ public final class AppState {
             customDecks: decks.filter(\.isCustom),
             customPassages: customPassages,
             completedReadingIds: Array(completedReadingIds),
+            completedTeacherIds: Array(completedTeacherIds),
             activities: Array(activities.suffix(120)),
             dailyBonusNewByDate: trimmedBonuses,
             settings: settings,
@@ -539,6 +544,26 @@ public final class AppState {
             completedReadingIds.insert(id)
         }
         persist()
+    }
+
+    public func toggleTeacherItemCompleted(id: String) {
+        if completedTeacherIds.contains(id) {
+            completedTeacherIds.remove(id)
+        } else {
+            completedTeacherIds.insert(id)
+        }
+        persist()
+    }
+
+    public func markTeacherItemCompleted(id: String) {
+        if !completedTeacherIds.contains(id) {
+            completedTeacherIds.insert(id)
+            persist()
+        }
+    }
+
+    public var totalTeacherMilestones: Int {
+        CurriculumTeacher.roadmapStages.count + CurriculumTeacher.microLessons.count
     }
 
     public func handleIncomingServiceText(_ text: String) {

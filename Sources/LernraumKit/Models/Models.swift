@@ -682,6 +682,7 @@ public struct UserProgressSnapshot: Codable, Sendable {
     public var customDecks: [Deck]
     public var customPassages: [ReadingPassage]
     public var completedReadingIds: [String]
+    public var completedTeacherIds: [String]
     public var activities: [DailyActivityRecord]
     public var dailyBonusNewByDate: [String: Int]
     public var settings: AppSettings
@@ -695,6 +696,7 @@ public struct UserProgressSnapshot: Codable, Sendable {
         customDecks: [Deck] = [],
         customPassages: [ReadingPassage] = [],
         completedReadingIds: [String] = [],
+        completedTeacherIds: [String] = [],
         activities: [DailyActivityRecord] = [],
         dailyBonusNewByDate: [String: Int] = [:],
         settings: AppSettings = AppSettings(),
@@ -707,10 +709,27 @@ public struct UserProgressSnapshot: Codable, Sendable {
         self.customDecks = customDecks
         self.customPassages = customPassages
         self.completedReadingIds = completedReadingIds
+        self.completedTeacherIds = completedTeacherIds
         self.activities = activities
         self.dailyBonusNewByDate = dailyBonusNewByDate
         self.settings = settings
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 2
+        self.progressByCardId = try c.decodeIfPresent([String: FSRSProgress].self, forKey: .progressByCardId) ?? [:]
+        self.customCards = try c.decodeIfPresent([VocabCard].self, forKey: .customCards) ?? []
+        self.editedBuiltInCards = try c.decodeIfPresent([String: VocabCard].self, forKey: .editedBuiltInCards) ?? [:]
+        self.customDecks = try c.decodeIfPresent([Deck].self, forKey: .customDecks) ?? []
+        self.customPassages = try c.decodeIfPresent([ReadingPassage].self, forKey: .customPassages) ?? []
+        self.completedReadingIds = try c.decodeIfPresent([String].self, forKey: .completedReadingIds) ?? []
+        self.completedTeacherIds = try c.decodeIfPresent([String].self, forKey: .completedTeacherIds) ?? []
+        self.activities = try c.decodeIfPresent([DailyActivityRecord].self, forKey: .activities) ?? []
+        self.dailyBonusNewByDate = try c.decodeIfPresent([String: Int].self, forKey: .dailyBonusNewByDate) ?? [:]
+        self.settings = try c.decodeIfPresent(AppSettings.self, forKey: .settings) ?? AppSettings()
+        self.updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 }
 

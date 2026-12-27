@@ -118,6 +118,12 @@ public struct RootWorkspaceView: View {
                     destination: .today
                 )
                 sidebarRow(
+                    title: "新手导师课",
+                    subtitleDE: "Start A0 · 指南与时态",
+                    icon: "graduationcap",
+                    destination: .teacher
+                )
+                sidebarRow(
                     title: "闪卡复习",
                     subtitleDE: "Wiederholen",
                     icon: "rectangle.stack",
@@ -237,6 +243,8 @@ public struct RootWorkspaceView: View {
         switch state.selectedDestination {
         case .today:
             TodayDashboardView(state: state)
+        case .teacher:
+            TeacherStudioView(state: state)
         case .review:
             FlashcardReviewView(state: state)
         case .genderTrainer:

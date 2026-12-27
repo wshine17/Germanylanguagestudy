@@ -260,6 +260,35 @@ struct LernraumVerifyRunner {
             // Custom passage & reader mining
             state.addCustomPassage(title: "Test Artikel", rawGermanText: "Guten Morgen. Heute ist ein guter Tag!", level: .a1)
             check(state.customPassages.count == 1 && state.customPassages[0].sentences.count == 2, "custom passage split into 2 sentences")
+
+            // Teacher Studio milestone persistence
+            state.toggleTeacherItemCompleted(id: "stage_a0")
+            state.markTeacherItemCompleted(id: "ml_01_gender")
+            check(state.completedTeacherIds.contains("stage_a0") && state.completedTeacherIds.contains("ml_01_gender"), "teacher progress tracked")
+            let reloadedState = AppState(storage: StorageService(baseDirectory: tempDir))
+            check(reloadedState.completedTeacherIds.contains("ml_01_gender"), "teacher progress persists across restart")
+        }
+
+        // 10. A0 Beginner Teacher Studio Integrity
+        runCase("A0 Teacher curriculum (roadmap, phonics, 6 tenses x 3 scenarios, 6 lessons, 12 quiz items) is complete") {
+            check(CurriculumTeacher.roadmapStages.count == 5, "5 roadmap stages")
+            check(CurriculumTeacher.phonicsRules.count == 12, "12 phonics rule cards")
+            for rule in CurriculumTeacher.phonicsRules {
+                check(!rule.examples.isEmpty, "phonics rule \(rule.id) has spoken examples")
+            }
+            check(CurriculumTeacher.tenseScenarios.count == 3, "3 tense scenarios")
+            for sc in CurriculumTeacher.tenseScenarios {
+                check(sc.forms.count == 6, "scenario \(sc.id) covers all 6 German tenses")
+            }
+            check(CurriculumTeacher.microLessons.count == 6, "6 teacher micro-lessons")
+            for lesson in CurriculumTeacher.microLessons {
+                check(lesson.quickCheckAnswerIndex >= 0 && lesson.quickCheckAnswerIndex < lesson.quickCheckOptions.count, "valid quick check answer for \(lesson.id)")
+            }
+            check(CurriculumTeacher.quizQuestions.count == 12, "12 beginner quiz questions")
+            for q in CurriculumTeacher.quizQuestions {
+                check(q.correctIndex >= 0 && q.correctIndex < q.options.count, "valid quiz answer for \(q.id)")
+                check(!q.spokenSentenceDE.isEmpty && !q.teacherFeedback.isEmpty, "spoken sentence & feedback for \(q.id)")
+            }
         }
 
         print("\nVerification summary: \(passed) passed, \(failed) failed.")
