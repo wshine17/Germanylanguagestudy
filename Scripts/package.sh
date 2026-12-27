@@ -20,10 +20,12 @@ app="$stage/Lernraum.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 install -m 755 "$bin" "$app/Contents/MacOS/Lernraum"
-codesign --remove-signature "$app/Contents/MacOS/Lernraum" 2>/dev/null || true
-xcrun strip -S "$app/Contents/MacOS/Lernraum"
+if codesign --remove-signature "$app/Contents/MacOS/Lernraum" 2>/dev/null; then
+    xcrun strip -S "$app/Contents/MacOS/Lernraum" 2>/dev/null || true
+fi
 install -m 644 Packaging/Info.plist "$app/Contents/Info.plist"
 install -m 644 Packaging/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+install -m 644 Packaging/goethe_lexicon.json "$app/Contents/Resources/goethe_lexicon.json"
 
 # 4. Validate Info.plist & ad-hoc sign strictly
 plutil -lint "$app/Contents/Info.plist"

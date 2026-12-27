@@ -7,6 +7,8 @@ public enum CEFRLevel: String, Codable, CaseIterable, Identifiable, Sendable, Co
     case a2 = "A2"
     case b1 = "B1"
     case b2 = "B2"
+    case c1 = "C1"
+    case c2 = "C2"
 
     public var id: String { rawValue }
 
@@ -15,7 +17,9 @@ public enum CEFRLevel: String, Codable, CaseIterable, Identifiable, Sendable, Co
         case .a1: return "A1 入门"
         case .a2: return "A2 基础"
         case .b1: return "B1 进阶"
-        case .b2: return "B2 流利"
+        case .b2: return "B2 高阶"
+        case .c1: return "C1 流利"
+        case .c2: return "C2 精通"
         }
     }
 
@@ -25,6 +29,8 @@ public enum CEFRLevel: String, Codable, CaseIterable, Identifiable, Sendable, Co
         case .a2: return 2
         case .b1: return 3
         case .b2: return 4
+        case .c1: return 5
+        case .c2: return 6
         }
     }
 
@@ -241,6 +247,7 @@ public struct VocabCard: Codable, Identifiable, Hashable, Sendable {
     public var fsrs: FSRSProgress
     public var isCustom: Bool
     public var createdAt: Date
+    public var frequencyRank: Int?
 
     public init(
         id: String,
@@ -260,7 +267,8 @@ public struct VocabCard: Codable, Identifiable, Hashable, Sendable {
         tags: [String] = [],
         fsrs: FSRSProgress = FSRSProgress(),
         isCustom: Bool = false,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        frequencyRank: Int? = nil
     ) {
         self.id = id
         self.deckId = deckId
@@ -280,6 +288,7 @@ public struct VocabCard: Codable, Identifiable, Hashable, Sendable {
         self.fsrs = fsrs
         self.isCustom = isCustom
         self.createdAt = createdAt
+        self.frequencyRank = frequencyRank
     }
 
     public var displayHeadword: String {
@@ -289,8 +298,18 @@ public struct VocabCard: Codable, Identifiable, Hashable, Sendable {
         return german
     }
 
+    /// Allocation-light direct query match across key fields without retaining giant concatenated strings.
+    public func matches(query lowerQuery: String) -> Bool {
+        if german.localizedCaseInsensitiveContains(lowerQuery) { return true }
+        if chinese.localizedCaseInsensitiveContains(lowerQuery) { return true }
+        if english.localizedCaseInsensitiveContains(lowerQuery) { return true }
+        if !plural.isEmpty && plural.localizedCaseInsensitiveContains(lowerQuery) { return true }
+        if !gender.article.isEmpty && displayHeadword.localizedCaseInsensitiveContains(lowerQuery) { return true }
+        return false
+    }
+
     public var searchableText: String {
-        [displayHeadword, german, plural, chinese, english, exampleDE, grammarNote, tags.joined(separator: " ")]
+        [displayHeadword, german, plural, chinese, english, exampleDE]
             .joined(separator: " ")
             .lowercased()
     }
@@ -625,8 +644,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var preferredAppearance: AppearancePreference
 
     public init(
-        dailyNewLimit: Int = 15,
-        dailyReviewGoal: Int = 30,
+        dailyNewLimit: Int = 20,
+        dailyReviewGoal: Int = 35,
         desiredRetention: Double = 0.90,
         autoSpeakOnReveal: Bool = true,
         slowSpeechMode: Bool = false,
@@ -651,6 +670,48 @@ public enum AppearancePreference: String, Codable, CaseIterable, Identifiable, S
     case dark = "深色"
 
     public var id: String { rawValue }
+}
+
+/// Ultra-lean v2 delta persistence: stores ONLY user progress, custom cards/edits, and settings (<5-50 KB)
+/// while keeping the 5,700-word built-in Goethe lexicon in read-only app resources for sub-ms saves and minimal RAM.
+public struct UserProgressSnapshot: Codable, Sendable {
+    public var schemaVersion: Int
+    public var progressByCardId: [String: FSRSProgress]
+    public var customCards: [VocabCard]
+    public var editedBuiltInCards: [String: VocabCard]
+    public var customDecks: [Deck]
+    public var customPassages: [ReadingPassage]
+    public var completedReadingIds: [String]
+    public var activities: [DailyActivityRecord]
+    public var dailyBonusNewByDate: [String: Int]
+    public var settings: AppSettings
+    public var updatedAt: Date
+
+    public init(
+        schemaVersion: Int = 2,
+        progressByCardId: [String: FSRSProgress] = [:],
+        customCards: [VocabCard] = [],
+        editedBuiltInCards: [String: VocabCard] = [:],
+        customDecks: [Deck] = [],
+        customPassages: [ReadingPassage] = [],
+        completedReadingIds: [String] = [],
+        activities: [DailyActivityRecord] = [],
+        dailyBonusNewByDate: [String: Int] = [:],
+        settings: AppSettings = AppSettings(),
+        updatedAt: Date = Date()
+    ) {
+        self.schemaVersion = schemaVersion
+        self.progressByCardId = progressByCardId
+        self.customCards = customCards
+        self.editedBuiltInCards = editedBuiltInCards
+        self.customDecks = customDecks
+        self.customPassages = customPassages
+        self.completedReadingIds = completedReadingIds
+        self.activities = activities
+        self.dailyBonusNewByDate = dailyBonusNewByDate
+        self.settings = settings
+        self.updatedAt = updatedAt
+    }
 }
 
 public struct PersistedLibrary: Codable, Sendable {

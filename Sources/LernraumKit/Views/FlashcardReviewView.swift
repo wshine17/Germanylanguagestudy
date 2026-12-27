@@ -204,13 +204,15 @@ public struct FlashcardReviewView: View {
                                     slow: state.settings.slowSpeechMode
                                 )
                             }
-                            Text(card.exampleZH)
-                                .font(DS.FontStyle.callout)
-                                .foregroundStyle(DS.Colors.secondaryText)
+                            if !card.exampleZH.isEmpty {
+                                Text(card.exampleZH)
+                                    .font(DS.FontStyle.callout)
+                                    .foregroundStyle(DS.Colors.secondaryText)
+                            }
                             if !card.exampleEN.isEmpty {
                                 Text(card.exampleEN)
-                                    .font(DS.FontStyle.caption)
-                                    .foregroundStyle(DS.Colors.tertiaryText)
+                                    .font(card.exampleZH.isEmpty ? DS.FontStyle.callout : DS.FontStyle.caption)
+                                    .foregroundStyle(card.exampleZH.isEmpty ? DS.Colors.secondaryText : DS.Colors.tertiaryText)
                             }
                         }
                         .padding(DS.Spacing.md)
@@ -318,16 +320,22 @@ public struct FlashcardReviewView: View {
             Text("当前范围复习已全部完成")
                 .font(DS.FontStyle.title)
                 .foregroundStyle(DS.Colors.primaryText)
-            Text("FSRS-5 已根据你的记忆稳定度安排好下次复习时间。保持每日轻松清空队列即可稳步建立长期记忆。")
+            Text("FSRS-5 已根据你的记忆稳定度安排好下次复习时间。明天零点将自动刷新 \(state.settings.dailyNewLimit) 个新词，你也可以现在额外加学。")
                 .font(DS.FontStyle.body)
                 .foregroundStyle(DS.Colors.secondaryText)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
+                .frame(maxWidth: 460)
             HStack(spacing: 12) {
+                if state.unlearnedCount > 0 {
+                    Button("今天再加学 +10 新词") {
+                        state.unlockExtraNewCardsToday(count: 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
                 Button("前往 Der·Die·Das 快训") {
                     state.selectedDestination = .genderTrainer
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 Button("返回今日概览") {
                     state.selectedDestination = .today
                 }

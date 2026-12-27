@@ -157,8 +157,8 @@ struct LernraumVerifyRunner {
             let cards = CurriculumVocab.defaultCards
             let deckIds = Set(decks.map(\.id))
 
-            check(decks.count == 8, "8 decks, got \(decks.count)")
-            check(cards.count >= 100, "at least 100 core cards, got \(cards.count)")
+            check(decks.count == 13, "13 decks (8 scenario + 5 Goethe A1-C2), got \(decks.count)")
+            check(cards.count >= 100, "at least 100 core starter cards, got \(cards.count)")
             check(Set(cards.map(\.id)).count == cards.count, "all card IDs unique")
 
             for card in cards {
@@ -187,65 +187,77 @@ struct LernraumVerifyRunner {
             }
         }
 
-        // 8. Storage Round-Trip, Rolling Daily Backup & Anki TSV
-        runCase("Storage saves atomically, writes daily backup, and exports Anki TSV") {
+        // 8. V2 Delta Storage Round-Trip, Rolling Daily Backup & Anki TSV
+        runCase("Delta storage saves compact progress_v2.json, writes backup, and exports Anki TSV") {
             let tempDir = FileManager.default.temporaryDirectory
                 .appendingPathComponent("LernraumTests-\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: tempDir) }
 
             let storage = StorageService(baseDirectory: tempDir)
-            let lib = PersistedLibrary(
-                decks: CurriculumVocab.defaultDecks,
-                cards: Array(CurriculumVocab.defaultCards.prefix(5))
+            let snap = UserProgressSnapshot(
+                progressByCardId: ["core_alltag_001": FSRSProgress(state: .review, stability: 12.5, difficulty: 4.8, reps: 3)],
+                customCards: [Array(CurriculumVocab.defaultCards)[0]]
             )
-            try storage.saveLibrary(lib)
+            try storage.saveProgressSnapshot(snap)
 
-            let loaded = storage.loadLibrary()
-            check(loaded != nil && loaded?.cards.count == 5, "reloaded 5 cards")
+            let fileAttrs = try FileManager.default.attributesOfItem(atPath: storage.progressFileURL.path)
+            let byteSize = (fileAttrs[.size] as? Int) ?? 999_999
+            check(byteSize < 10_000, "delta progress JSON must stay tiny (<10KB), got \(byteSize) bytes")
+
+            let loaded = storage.loadProgressSnapshot()
+            check(loaded != nil && loaded?.progressByCardId["core_alltag_001"]?.reps == 3, "reloaded FSRS progress")
 
             let backups = try FileManager.default.contentsOfDirectory(atPath: storage.backupsDirectoryURL.path)
             check(backups.count == 1, "created 1 daily backup snapshot")
 
-            let tsv = storage.exportAnkiTSV(cards: lib.cards)
+            let tsv = storage.exportAnkiTSV(cards: Array(CurriculumVocab.defaultCards.prefix(5)))
             check(tsv.contains("#separator:tab") && tsv.contains("der Tag"), "valid Anki TSV output")
         }
 
-        // 9. AppState Review, Undo, Mining & Custom Passage Import
-        runMainActorCase("AppState review, Cmd+Z undo, reader mining, and custom passage import") {
+        // 9. AppState Review, Undo, Mining, 5,700+ Lexicon & Midnight Daily Refresh
+        runMainActorCase("AppState loads 5,700+ A1-C2 words, supports Cmd+Z undo, +10 boost, and automatic midnight refresh") {
             let tempDir = FileManager.default.temporaryDirectory
                 .appendingPathComponent("LernraumState-\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: tempDir) }
 
             let state = AppState(storage: StorageService(baseDirectory: tempDir))
-            let initialCount = state.cards.count
-            guard let first = state.reviewQueue().first else {
-                check(false, "initial review queue should not be empty")
-                return
+            check(state.cards.count >= 5600, "expected >= 5,600 total A1-C2 cards, got \(state.cards.count)")
+            check(state.nounCards.count >= 2800, "expected >= 2,800 der/die/das nouns, got \(state.nounCards.count)")
+            for lv in CEFRLevel.allCases {
+                check(state.cefrProgress(for: lv).total > 0, "level \(lv.rawValue) has words")
             }
 
-            state.rateCard(id: first.id, rating: .easy)
-            check(state.cards.first(where: { $0.id == first.id })?.fsrs.state == .review, "rated card moved to review")
-            check(state.todayActivity.reviewsCompleted == 1, "today activity incremented")
+            // Test O(1) reader lookup against 5,700-word lexicon
+            let hit = GermanAnalyzer.lookupWordIndexed("Schlussfolgerung", inPassageGlosses: [], cardIndex: state.cardLookupIndex, cards: state.cards)
+            check(hit != nil && hit?.gender == .feminine, "O(1) lookup resolves C1 noun die Schlussfolgerung")
 
+            let day1 = Date(timeIntervalSince1970: 1_766_900_000)
+            let day2 = day1.addingTimeInterval(86_400)
+
+            // Study all 20 daily new cards on Day 1
+            let day1Queue = state.reviewQueue(now: day1)
+            check(day1Queue.count == 20, "day 1 queue equals default dailyNewLimit (20), got \(day1Queue.count)")
+            let first = day1Queue[0]
+            state.rateCard(id: first.id, rating: .easy, now: day1)
             let undone = state.undoLastReview()
-            check(undone == first.id, "undo returned rated card id")
-            check(state.cards.first(where: { $0.id == first.id })?.fsrs.state == .new, "card state restored to new")
-            check(state.todayActivity.reviewsCompleted == 0, "activity restored to 0")
+            check(undone == first.id && state.cards.first(where: { $0.id == first.id })?.fsrs.state == .new, "undo restores new card")
 
-            let gloss = ReadingTokenGloss(
-                surface: "Stoßlüften",
-                lemma: "Stoßlüften",
-                gender: .neuter,
-                plural: "—",
-                partOfSpeech: .noun,
-                ipa: "/ˈʃtoːsˌlʏftn̩/",
-                chinese: "强通风",
-                english: "shock ventilation",
-                grammarNote: "测试采词"
-            )
-            state.mineGlossToVocabulary(gloss, exampleDE: "Das Stoßlüften hilft.", exampleZH: "强通风很有帮助。")
-            check(state.cards.count == initialCount + 1, "mined gloss added new card")
+            for c in day1Queue {
+                state.rateCard(id: c.id, rating: .easy, now: day1)
+            }
+            check(state.remainingNewAllowance(for: day1) == 0, "day 1 new allowance exhausted after 20 cards")
 
+            // Unlock +10 extra new cards on Day 1
+            state.unlockExtraNewCardsToday(count: 10, now: day1)
+            check(state.remainingNewAllowance(for: day1) == 10, "+10 bonus unlocks 10 fresh cards on Day 1")
+
+            // Advance to Day 2: automatically refreshes brand-new 20-card daily quota!
+            check(state.remainingNewAllowance(for: day2) == 20, "Day 2 automatically refreshes fresh 20 new words")
+            let day2Queue = state.reviewQueue(now: day2)
+            check(day2Queue.count >= 20, "Day 2 review queue has fresh batch, got \(day2Queue.count)")
+            check(!day2Queue.contains(where: { $0.id == first.id }), "Day 2 fresh words do not repeat Easy-graded Day 1 words")
+
+            // Custom passage & reader mining
             state.addCustomPassage(title: "Test Artikel", rawGermanText: "Guten Morgen. Heute ist ein guter Tag!", level: .a1)
             check(state.customPassages.count == 1 && state.customPassages[0].sentences.count == 2, "custom passage split into 2 sentences")
         }

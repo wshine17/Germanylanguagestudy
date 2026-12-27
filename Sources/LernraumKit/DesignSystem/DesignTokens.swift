@@ -90,6 +90,8 @@ public enum DS {
             case .a2: return accent
             case .b1: return verbOchre
             case .b2: return feminine
+            case .c1: return plural
+            case .c2: return primaryText
             }
         }
 

@@ -15,9 +15,22 @@ public struct QuickLookupSheet: View {
     }
 
     private var matchingCards: [VocabCard] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return Array(state.cards.prefix(8)) }
-        return Array(state.cards.filter { $0.searchableText.contains(q) }.prefix(12))
+        var results: [VocabCard] = []
+        results.reserveCapacity(14)
+        // Prioritize exact headword hits first
+        for card in state.cards where card.german.caseInsensitiveCompare(q) == .orderedSame {
+            results.append(card)
+            if results.count >= 14 { return results }
+        }
+        for card in state.cards where card.matches(query: q) {
+            if !results.contains(where: { $0.id == card.id }) {
+                results.append(card)
+                if results.count >= 14 { break }
+            }
+        }
+        return results
     }
 
     private var matchingVerbs: [VerbEntry] {
@@ -287,8 +300,8 @@ public struct SettingsSheetView: View {
                 }
 
                 Section("FSRS-5 记忆调度与语音") {
-                    Stepper("每日新词上限：\(state.settings.dailyNewLimit) 张", value: $state.settings.dailyNewLimit, in: 5...60, step: 5)
-                    Stepper("每日复习目标：\(state.settings.dailyReviewGoal) 次", value: $state.settings.dailyReviewGoal, in: 10...120, step: 5)
+                    Stepper("每日自动刷新新词：\(state.settings.dailyNewLimit) 张", value: $state.settings.dailyNewLimit, in: 5...100, step: 5)
+                    Stepper("每日复习目标：\(state.settings.dailyReviewGoal) 次", value: $state.settings.dailyReviewGoal, in: 10...150, step: 5)
                     HStack {
                         Text("目标记忆保留率：\(Int((state.settings.desiredRetention * 100).rounded()))%")
                         Slider(value: $state.settings.desiredRetention, in: 0.80...0.95, step: 0.01)
@@ -333,12 +346,12 @@ public struct SettingsSheetView: View {
     private func exportJSON() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Lernraum-Backup-\(StorageService.dateKey()).json"
+        panel.nameFieldStringValue = "Lernraum-Progress-\(StorageService.dateKey()).json"
         if panel.runModal() == .OK, let url = panel.url {
             do {
-                let data = try state.storage.exportJSONData(from: state.buildPersistedSnapshot())
+                let data = try state.storage.exportProgressJSONData(from: state.buildProgressSnapshot())
                 try data.write(to: url, options: [.atomic])
-                state.showToast("已导出 JSON 备份")
+                state.showToast("已导出轻量学习进度 JSON 备份")
             } catch {
                 state.showToast("导出失败：\(error.localizedDescription)")
             }
@@ -353,7 +366,7 @@ public struct SettingsSheetView: View {
             do {
                 let tsv = state.storage.exportAnkiTSV(cards: state.cards)
                 try tsv.write(to: url, atomically: true, encoding: .utf8)
-                state.showToast("已导出 Anki 兼容 TSV 词表")
+                state.showToast("已导出 \(state.cards.count) 词 Anki 兼容 TSV")
             } catch {
                 state.showToast("导出失败：\(error.localizedDescription)")
             }
@@ -367,8 +380,8 @@ public struct SettingsSheetView: View {
         if panel.runModal() == .OK, let url = panel.url {
             do {
                 let data = try Data(contentsOf: url)
-                let added = try state.importLibraryJSON(from: data)
-                state.showToast("导入成功，新增 \(added) 张词卡")
+                let updated = try state.importProgressJSON(from: data)
+                state.showToast("导入成功，合并 \(updated) 条学习记录")
             } catch {
                 state.showToast("导入失败：\(error.localizedDescription)")
             }

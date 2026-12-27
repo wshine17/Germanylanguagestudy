@@ -61,3 +61,15 @@
 
 ---
 Checkpoint 2026-12-28 04:58: All phases complete | 9/9 tests pass, `dist/Lernraum.app` signed & visually audited (72 MB phys_footprint, 0.3% CPU, 8 Apple frameworks) | Next: final git commit & push to private repo `wshine17/Germanylanguagestudy`.
+
+### Phase 6 (v1.1 Upgrade): 5,707-Word Goethe A1–C2 Lexicon & Daily Refresh UX
+- **Status:** complete
+- **Started:** 2026-12-28 05:06 +08:00
+- **Completed:** 2026-12-28 05:14 +08:00
+- Actions taken:
+  - 集成开源歌德 A1–C2 频率词库（`hasharmujahid/deutsch-karten`）与 HanDeDict 简体中文 POS 精准释义，生成 1.7 MB 紧凑只读资源 `Packaging/goethe_lexicon.json`（5,577 词，叠加 130 精选场景入门词共 **5,707 词**，含 **2,940 个带词性名词**），并归档完整许可声明 `Docs/LICENCE-DATA.md`。
+  - 升级为 **只读词库 + 增量进度存储 (`progress_v2.json` < 10 KB)** 架构，自动兼容迁移 v1 数据；加入 O(1) 词典索引与词汇库 200 条分页懒加载。
+  - 在首页新增「每日零点自动刷新」标识、剩余可持续学习天数（381 天）、**今日新词预览（Heute neu）**、**`+ 今日多学 +10 新词`** 即时加学按钮以及 A1–C2 全 6 级进度条。
+  - 自动化验证 `LernraumVerify` **9/9 PASS**（含 5,707 词加载、C1 词 O(1) 查询、次日零点自动刷新与 `+10` 加学模拟）。
+  - 实机复测 5,707 词版本：`phys_footprint` **72 MB**（dirty 38 MB，与 130 词版本相比零内存净增长），空闲 CPU **0.0%**，实机高清截图 `v2_today.png` 视觉验收通过。
+- Checkpoint 2026-12-28 05:14: v1.1 5,707-word A1-C2 upgrade complete & verified (72 MB RAM, 0.0% idle CPU, 9/9 PASS) | Next: commit & push to `wshine17/Germanylanguagestudy`.

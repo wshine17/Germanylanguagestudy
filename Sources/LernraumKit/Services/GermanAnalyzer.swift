@@ -103,6 +103,47 @@ public enum GermanAnalyzer {
         return (false, false)
     }
 
+    /// O(1) indexed word lookup for 5,700+ word lexicons inside interactive Reader rendering.
+    public static func lookupWordIndexed(
+        _ surface: String,
+        inPassageGlosses glosses: [ReadingTokenGloss],
+        cardIndex: [String: Int],
+        cards: [VocabCard]
+    ) -> ReadingTokenGloss? {
+        let trimmed = surface.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        guard !lower.isEmpty else { return nil }
+        let isCapitalized = trimmed.first?.isUppercase == true
+
+        if let exact = glosses.first(where: { $0.surface.lowercased() == lower || $0.lemma.lowercased() == lower }) {
+            return exact
+        }
+
+        if let idx = cardIndex[lower], idx < cards.count {
+            let card = cards[idx]
+            if card.partOfSpeech != .noun || isCapitalized {
+                return glossFromCard(card, surface: surface)
+            }
+        }
+
+        for candidate in stemCandidates(for: lower) {
+            if let gloss = glosses.first(where: {
+                ($0.partOfSpeech != .noun || isCapitalized) &&
+                ($0.lemma.lowercased() == candidate || $0.surface.lowercased() == candidate)
+            }) {
+                return gloss
+            }
+            if let idx = cardIndex[candidate], idx < cards.count {
+                let card = cards[idx]
+                if card.partOfSpeech != .noun || isCapitalized {
+                    return glossFromCard(card, surface: surface)
+                }
+            }
+        }
+
+        return nil
+    }
+
     /// Finds the best matching gloss or vocabulary card for a clicked surface word.
     public static func lookupWord(
         _ surface: String,

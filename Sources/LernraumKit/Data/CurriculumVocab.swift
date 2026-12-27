@@ -67,6 +67,46 @@ public enum CurriculumVocab {
             subtitle: "观点论证、从句连接词、职场与德国文化高频词",
             symbolName: "sparkles",
             level: .b1
+        ),
+        Deck(
+            id: "goethe_a1",
+            name: "歌德 A1 全频词库",
+            germanTitle: "Goethe-Wortschatz A1",
+            subtitle: "歌德学院 A1 核心词频全覆盖，每日自动推送新词",
+            symbolName: "1.circle",
+            level: .a1
+        ),
+        Deck(
+            id: "goethe_a2",
+            name: "歌德 A2 全频词库",
+            germanTitle: "Goethe-Wortschatz A2",
+            subtitle: "歌德学院 A2 进阶高频词汇与例句",
+            symbolName: "2.circle",
+            level: .a2
+        ),
+        Deck(
+            id: "goethe_b1",
+            name: "歌德 B1 考级词库",
+            germanTitle: "Goethe-Wortschatz B1",
+            subtitle: "约 1,800 词完整歌德 B1 考级与日常流利词库",
+            symbolName: "3.circle",
+            level: .b1
+        ),
+        Deck(
+            id: "goethe_b2",
+            name: "歌德 B2 高阶词库",
+            germanTitle: "Goethe-Wortschatz B2",
+            subtitle: "约 1,900 词 B2 职场、新闻与专业讨论高频词",
+            symbolName: "4.circle",
+            level: .b2
+        ),
+        Deck(
+            id: "goethe_c1c2",
+            name: "歌德 C1–C2 学术词库",
+            germanTitle: "Wortschatz C1–C2",
+            subtitle: "675 个高阶学术、论证与母语级德语精词",
+            symbolName: "graduationcap",
+            level: .c1
         )
     ]
 

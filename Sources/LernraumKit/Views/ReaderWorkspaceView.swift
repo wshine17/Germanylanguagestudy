@@ -317,7 +317,12 @@ public struct ReaderWorkspaceView: View {
     }
 
     private func wordButton(token: GermanTextToken, sentence: ReadingSentence, passage: ReadingPassage) -> some View {
-        let matched = GermanAnalyzer.lookupWord(token.cleanWord, inPassageGlosses: passage.glosses, cards: state.cards)
+        let matched = GermanAnalyzer.lookupWordIndexed(
+            token.cleanWord,
+            inPassageGlosses: passage.glosses,
+            cardIndex: state.cardLookupIndex,
+            cards: state.cards
+        )
         let isSelected = selectedWordSurface?.lowercased() == token.cleanWord.lowercased()
         let tintColor: Color? = {
             guard state.settings.showGenderTintInReader,

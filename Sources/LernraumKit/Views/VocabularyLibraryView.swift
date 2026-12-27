@@ -11,6 +11,7 @@ public struct VocabularyLibraryView: View {
     @State private var genderFilter: GermanGender? = nil
     @State private var selectedCardId: String? = nil
     @State private var editingCard: VocabCard? = nil
+    @State private var visibleLimit: Int = 200
 
     public init(state: AppState, lockedDeckId: String? = nil) {
         self.state = state
@@ -23,14 +24,18 @@ public struct VocabularyLibraryView: View {
     }
 
     private var filteredCards: [VocabCard] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return state.cards.filter { card in
             if let lockedDeckId, card.deckId != lockedDeckId { return false }
             if let levelFilter, card.level != levelFilter { return false }
             if let genderFilter, card.gender != genderFilter { return false }
-            if !q.isEmpty, !card.searchableText.contains(q) { return false }
+            if !q.isEmpty, !card.matches(query: q) { return false }
             return true
         }
+    }
+
+    private var displayedCards: ArraySlice<VocabCard> {
+        filteredCards.prefix(visibleLimit)
     }
 
     private var selectedCard: VocabCard? {
@@ -48,8 +53,22 @@ public struct VocabularyLibraryView: View {
             HStack(spacing: 0) {
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(filteredCards) { card in
+                        ForEach(displayedCards) { card in
                             cardRow(card)
+                        }
+                        if filteredCards.count > visibleLimit {
+                            Button {
+                                visibleLimit += 250
+                            } label: {
+                                Text("加载更多词条（已显示 \(visibleLimit) / \(filteredCards.count)）")
+                                    .font(DS.FontStyle.captionMedium)
+                                    .foregroundStyle(DS.Colors.accent)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(DS.Colors.surface))
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 6)
                         }
                     }
                     .padding(DS.Spacing.sm)
@@ -63,6 +82,10 @@ public struct VocabularyLibraryView: View {
             }
         }
         .background(DS.Colors.canvas)
+        .onChange(of: searchText) { _, _ in visibleLimit = 200 }
+        .onChange(of: levelFilter) { _, _ in visibleLimit = 200 }
+        .onChange(of: genderFilter) { _, _ in visibleLimit = 200 }
+        .onChange(of: lockedDeckId) { _, _ in visibleLimit = 200 }
         .sheet(item: $editingCard) { card in
             CardEditorSheet(state: state, existingCard: card)
         }
@@ -87,7 +110,7 @@ public struct VocabularyLibraryView: View {
 
             Picker("等级", selection: $levelFilter) {
                 Text("全部等级").tag(CEFRLevel?.none)
-                ForEach([CEFRLevel.a1, .a2, .b1, .b2], id: \.self) { lv in
+                ForEach(CEFRLevel.allCases) { lv in
                     Text(lv.rawValue).tag(Optional(lv))
                 }
             }
@@ -230,9 +253,16 @@ public struct VocabularyLibraryView: View {
                                 Spacer()
                                 SpeakButton(text: card.exampleDE, speech: state.speech, slow: state.settings.slowSpeechMode)
                             }
-                            Text(card.exampleZH)
-                                .font(DS.FontStyle.caption)
-                                .foregroundStyle(DS.Colors.secondaryText)
+                            if !card.exampleZH.isEmpty {
+                                Text(card.exampleZH)
+                                    .font(DS.FontStyle.caption)
+                                    .foregroundStyle(DS.Colors.secondaryText)
+                            }
+                            if !card.exampleEN.isEmpty {
+                                Text(card.exampleEN)
+                                    .font(DS.FontStyle.caption)
+                                    .foregroundStyle(card.exampleZH.isEmpty ? DS.Colors.secondaryText : DS.Colors.tertiaryText)
+                            }
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)

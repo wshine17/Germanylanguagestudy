@@ -29,11 +29,12 @@ public struct TodayDashboardView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                 headerSection
                 heroActionCard
+                todayFreshStrip
                 metricsStrip
                 analyticsGrid
                 quickJumpSection
             }
-            .frame(maxWidth: 940, alignment: .leading)
+            .frame(maxWidth: 960, alignment: .leading)
             .padding(.horizontal, DS.Spacing.xl)
             .padding(.vertical, DS.Spacing.lg)
             .frame(maxWidth: .infinity)
@@ -49,7 +50,7 @@ public struct TodayDashboardView: View {
                 Text(germanGreeting)
                     .font(DS.FontStyle.hero)
                     .foregroundStyle(DS.Colors.primaryText)
-                Text("\(formattedGermanDate) · 离线语音 \(state.speech.activeVoiceName)")
+                Text("\(formattedGermanDate) · 离线语音 \(state.speech.activeVoiceName) · 词库共 \(state.cards.count) 词 (A1–C2)")
                     .font(DS.FontStyle.callout)
                     .foregroundStyle(DS.Colors.secondaryText)
             }
@@ -62,72 +63,149 @@ public struct TodayDashboardView: View {
         }
     }
 
-    // MARK: - Focal Action Card
+    // MARK: - Focal Action Card (with Daily Auto-Refresh Status & +10 Boost)
 
     private var heroActionCard: some View {
         let queue = state.reviewQueue()
         let dueOnly = queue.filter { $0.fsrs.state != .new }.count
         let newCount = queue.filter { $0.fsrs.state == .new }.count
         let estimatedMins = max(1, Int(ceil(Double(queue.count) * 0.35)))
+        let effectiveLimit = state.effectiveDailyNewLimit()
 
         return ElevatedCard(padding: DS.Spacing.lg, cornerRadius: DS.Radius.xl) {
             HStack(alignment: .center, spacing: DS.Spacing.lg) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(queue.isEmpty ? "今日复习队列已清空" : "今日待复习队列已准备就绪")
-                        .font(DS.FontStyle.title)
-                        .foregroundStyle(DS.Colors.primaryText)
+                    HStack(spacing: 8) {
+                        Text(queue.isEmpty ? "今日复习队列已清空" : "今日待复习队列已准备就绪")
+                            .font(DS.FontStyle.title)
+                            .foregroundStyle(DS.Colors.primaryText)
+                        Text("每日零点自动刷新")
+                            .font(DS.FontStyle.micro)
+                            .foregroundStyle(DS.Colors.neuter)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(DS.Colors.neuter.opacity(0.11)))
+                    }
 
                     if queue.isEmpty {
-                        Text("FSRS 记忆曲线显示当前所有到期词卡均已完成。你可以阅读一篇分级德语短文，或进行一组 Der · Die · Das 词性快训。")
+                        Text("今天计划的 \(effectiveLimit) 个新词与到期旧词已全部完成！明天零点会自动刷新下一批新词，或点击右侧随时再加学 +10 个新词。")
                             .font(DS.FontStyle.body)
                             .foregroundStyle(DS.Colors.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         HStack(spacing: 14) {
                             Label("\(dueOnly) 张到期复习", systemImage: "clock.arrow.circlepath")
-                            Label("\(newCount) 张今日新词", systemImage: "sparkles")
+                            Label("\(newCount) 张今日新词 (配额 \(effectiveLimit))", systemImage: "sparkles")
                             Label("约 \(estimatedMins) 分钟", systemImage: "hourglass")
                         }
                         .font(DS.FontStyle.callout)
                         .foregroundStyle(DS.Colors.secondaryText)
                     }
+
+                    Text("词库剩余未学 \(state.unlearnedCount) 词 · 按每日 \(state.settings.dailyNewLimit) 新词可持续自动刷新约 \(state.estimatedFreshDaysRemaining) 天")
+                        .font(DS.FontStyle.caption)
+                        .foregroundStyle(DS.Colors.tertiaryText)
                 }
 
                 Spacer(minLength: 16)
 
-                if queue.isEmpty {
-                    Button {
-                        state.selectedDestination = .reader
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "book.pages")
-                            Text("打开德语阅读")
+                VStack(alignment: .trailing, spacing: 8) {
+                    if queue.isEmpty {
+                        Button {
+                            state.unlockExtraNewCardsToday(count: 10)
+                            state.startReview(deckId: nil)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus.circle.fill")
+                                Text("今天再加学 +10 新词")
+                            }
+                            .font(DS.FontStyle.bodyMedium)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Colors.accent))
                         }
-                        .font(DS.FontStyle.bodyMedium)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Colors.accent))
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Button {
-                        state.startReview(deckId: nil)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text("开始今日复习")
-                                .font(DS.FontStyle.bodyMedium)
-                            Text("(\(queue.count))")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .opacity(0.85)
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            state.startReview(deckId: nil)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("开始今日复习")
+                                    .font(DS.FontStyle.bodyMedium)
+                                Text("(\(queue.count))")
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .opacity(0.85)
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 11)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Colors.accent))
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 11)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Colors.accent))
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.return, modifiers: .command)
+
+                        Button {
+                            state.unlockExtraNewCardsToday(count: 10)
+                        } label: {
+                            Label("今日多学 +10 新词", systemImage: "plus")
+                                .font(DS.FontStyle.captionMedium)
+                                .foregroundStyle(DS.Colors.accent)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.return, modifiers: .command)
+                }
+            }
+        }
+    }
+
+    // MARK: - Today's Fresh Words Preview
+
+    private var todayFreshStrip: some View {
+        let preview = state.todayFreshPreview
+        return Group {
+            if !preview.isEmpty {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack {
+                        Text("今日新词预览 · Heute neu")
+                            .font(DS.FontStyle.section)
+                            .foregroundStyle(DS.Colors.primaryText)
+                        Spacer()
+                        Button("查看全部 \(state.cards.count) 词 →") {
+                            state.selectedDestination = .vocabulary
+                        }
+                        .buttonStyle(.plain)
+                        .font(DS.FontStyle.captionMedium)
+                        .foregroundStyle(DS.Colors.accent)
+                    }
+
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
+                        ForEach(preview) { card in
+                            ElevatedCard(padding: DS.Spacing.sm, cornerRadius: DS.Radius.md) {
+                                HStack(alignment: .top, spacing: 8) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack(spacing: 6) {
+                                            Text(card.displayHeadword)
+                                                .font(DS.FontStyle.bodyMedium)
+                                                .foregroundStyle(card.gender != .none ? DS.Colors.forGender(card.gender) : DS.Colors.primaryText)
+                                                .lineLimit(1)
+                                            LevelBadge(level: card.level)
+                                        }
+                                        Text(card.chinese == card.english ? card.english : "\(card.chinese) · \(card.english)")
+                                            .font(DS.FontStyle.caption)
+                                            .foregroundStyle(DS.Colors.secondaryText)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer(minLength: 4)
+                                    SpeakButton(
+                                        text: card.displayHeadword,
+                                        speech: state.speech,
+                                        slow: state.settings.slowSpeechMode
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -147,14 +225,14 @@ public struct TodayDashboardView: View {
             metricTile(
                 title: "今日完成",
                 value: "\(today.reviewsCompleted)",
-                detail: "目标 \(state.settings.dailyReviewGoal) 次复习",
+                detail: "新学 \(today.newCardsLearned) / \(state.effectiveDailyNewLimit()) · 目标 \(state.settings.dailyReviewGoal)",
                 symbol: "checkmark.circle",
                 tint: DS.Colors.accent
             )
             metricTile(
-                title: "已学 / 掌握",
+                title: "已学 / 总词库",
                 value: "\(state.learnedCount) / \(state.cards.count)",
-                detail: "稳定掌握 \(state.masteredCount) 词",
+                detail: "稳定掌握 \(state.masteredCount) 词 · \(state.nounCards.count) 个带词性名词",
                 symbol: "brain.head.profile",
                 tint: DS.Colors.neuter
             )
@@ -187,27 +265,25 @@ public struct TodayDashboardView: View {
                 Text(detail)
                     .font(DS.FontStyle.caption)
                     .foregroundStyle(DS.Colors.tertiaryText)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    // MARK: - Analytics Grid (Swift Charts + CEFR Progress)
+    // MARK: - Analytics Grid (Swift Charts + CEFR A1–C2 Progress)
 
     private var analyticsGrid: some View {
         HStack(alignment: .top, spacing: DS.Spacing.md) {
             ElevatedCard(padding: DS.Spacing.lg, cornerRadius: DS.Radius.lg) {
                 VStack(alignment: .leading, spacing: DS.Spacing.md) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("近 14 天学习节律")
-                                .font(DS.FontStyle.section)
-                                .foregroundStyle(DS.Colors.primaryText)
-                            Text("FSRS 闪卡复习与词性快训总次数")
-                                .font(DS.FontStyle.caption)
-                                .foregroundStyle(DS.Colors.tertiaryText)
-                        }
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("近 14 天学习节律")
+                            .font(DS.FontStyle.section)
+                            .foregroundStyle(DS.Colors.primaryText)
+                        Text("FSRS 闪卡复习与词性快训总次数")
+                            .font(DS.FontStyle.caption)
+                            .foregroundStyle(DS.Colors.tertiaryText)
                     }
 
                     let data = state.last14DaysChartData
@@ -240,7 +316,7 @@ public struct TodayDashboardView: View {
                                     .foregroundStyle(DS.Colors.tertiaryText)
                             }
                         }
-                        .frame(height: 155)
+                        .frame(height: 195)
 
                         if isAllZero {
                             Text("完成首组复习后，这里将自动记录你的 14 天记忆节律")
@@ -257,21 +333,21 @@ public struct TodayDashboardView: View {
             .frame(maxWidth: .infinity)
 
             ElevatedCard(padding: DS.Spacing.lg, cornerRadius: DS.Radius.lg) {
-                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("CEFR 歌德体系进度")
+                        Text("歌德 CEFR A1–C2 全覆盖")
                             .font(DS.FontStyle.section)
                             .foregroundStyle(DS.Colors.primaryText)
-                        Text("A1 → B1 螺旋式词汇与阅读覆盖")
+                        Text("按欧标与真实词频梯度自动推进")
                             .font(DS.FontStyle.caption)
                             .foregroundStyle(DS.Colors.tertiaryText)
                     }
 
-                    VStack(spacing: 14) {
-                        ForEach([CEFRLevel.a1, .a2, .b1], id: \.self) { level in
+                    VStack(spacing: 10) {
+                        ForEach(CEFRLevel.allCases) { level in
                             let stat = state.cefrProgress(for: level)
                             let ratio = stat.total > 0 ? Double(stat.learned) / Double(stat.total) : 0
-                            VStack(alignment: .leading, spacing: 5) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(level.titleZH)
                                         .font(DS.FontStyle.captionMedium)
@@ -289,7 +365,7 @@ public struct TodayDashboardView: View {
                                             .frame(width: max(4, geo.size.width * ratio))
                                     }
                                 }
-                                .frame(height: 6)
+                                .frame(height: 5)
                             }
                         }
 
@@ -307,7 +383,7 @@ public struct TodayDashboardView: View {
                     }
                 }
             }
-            .frame(width: 290)
+            .frame(width: 295)
         }
     }
 
@@ -322,7 +398,7 @@ public struct TodayDashboardView: View {
             HStack(spacing: DS.Spacing.md) {
                 quickModuleCard(
                     title: "Der · Die · Das 快训",
-                    subtitle: "按键盘 1 / 2 / 3 极速建立德语名词词性直觉与后缀铁律",
+                    subtitle: "覆盖 \(state.nounCards.count)+ 带词性名词，1 / 2 / 3 极速建立德语三性直觉",
                     symbol: "tag",
                     tint: DS.Colors.feminine
                 ) {
@@ -331,7 +407,7 @@ public struct TodayDashboardView: View {
 
                 quickModuleCard(
                     title: "Lektüre 沉浸阅读",
-                    subtitle: "Apple Books 级排版，点击任意词即时查词、朗读并一键收卡",
+                    subtitle: "支持 5,700+ 词离线瞬时点击查词、朗读并一键加入 FSRS",
                     symbol: "book.pages",
                     tint: DS.Colors.neuter
                 ) {

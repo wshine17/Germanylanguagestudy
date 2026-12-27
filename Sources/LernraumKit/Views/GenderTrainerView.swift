@@ -64,14 +64,14 @@ public struct GenderTrainerView: View {
     private var topBar: some View {
         HStack(spacing: DS.Spacing.md) {
             Picker("等级", selection: $levelFilter) {
-                Text("全部等级").tag(CEFRLevel?.none)
-                ForEach([CEFRLevel.a1, .a2, .b1], id: \.self) { lv in
-                    Text(lv.titleZH).tag(Optional(lv))
+                Text("全部 (\(state.nounCards.count))").tag(CEFRLevel?.none)
+                ForEach(CEFRLevel.allCases) { lv in
+                    Text(lv.rawValue).tag(Optional(lv))
                 }
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(maxWidth: 280)
+            .frame(maxWidth: 370)
             .onChange(of: levelFilter) { _, _ in pickNextNoun() }
 
             Toggle("仅练错题 (\(missedIds.count))", isOn: $focusMissedOnly)
