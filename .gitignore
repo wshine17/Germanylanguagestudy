@@ -1,0 +1,17 @@
+# SwiftPM & Local Build Artifacts
+.build/
+.swiftpm/
+.work/
+dist/
+*.xcuserstate
+*.xcodeproj/xcuserdata/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Logs & temp
+*.log
+/tmp/
